@@ -20,9 +20,27 @@ class SegmentModel implements Comparable<SegmentModel> {
   factory SegmentModel.fromItemModel(
     SegmentItemModel model,
     BlockConfigMixin? config,
+  ) =>
+      tryFromItemModel(model, config) ??
+      (throw ArgumentError.value(model.category, 'model.category'));
+
+  static SegmentModel? tryFromItemModel(
+    SegmentItemModel model,
+    BlockConfigMixin? config,
   ) {
-    final segmentType = SegmentType.values.byName(model.category);
-    final segment = (model.segment[0], model.segment[1]);
+    final segmentType = SegmentType.values.asNameMap()[model.category];
+    if (segmentType == null) return null;
+
+    final (int, int) segment;
+    if (model.segment.length >= 2) {
+      segment = (model.segment[0], model.segment[1]);
+    } else if (model.segment.length == 1 && model.actionType == 'poi') {
+      segment = (model.segment[0], model.segment[0]);
+    } else {
+      return null;
+    }
+    if (segment.$2 < segment.$1) return null;
+
     SkipType skipType;
     if (config != null) {
       skipType = config.blockSettings[segmentType.index].second;

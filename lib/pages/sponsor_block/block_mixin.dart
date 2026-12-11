@@ -134,45 +134,51 @@ mixin BlockMixin on GetxController {
 
     if (list.isNotEmpty) {
       try {
-        final duration = list.first.videoDuration ?? timeLength!;
-        // segmentList
-        _segmentList.addAll(
-          list
-              .where(
-                (item) =>
-                    blockConfig.enableList.contains(item.category) &&
-                    item.segment[1] >= item.segment[0],
-              )
-              .map(
-                (item) {
-                  final segmentModel = SegmentModel.fromItemModel(
-                    item,
-                    isBlock ? blockConfig : null,
-                  );
-                  if (segmentModel.segment == const (0, 0)) {
-                    videoLabel?.value +=
-                        '${videoLabel!.value.isNotEmpty ? '/' : ''}${segmentModel.segmentType.title}';
-                  }
+        for (final item in list) {
+          if (!blockConfig.enableList.contains(item.category)) {
+            continue;
+          }
+          final segmentModel = SegmentModel.tryFromItemModel(
+            item,
+            isBlock ? blockConfig : null,
+          );
+          if (segmentModel == null) {
+            continue;
+          }
+          if (segmentModel.segment == const (0, 0)) {
+            videoLabel?.value +=
+                '${videoLabel!.value.isNotEmpty ? '/' : ''}${segmentModel.segmentType.title}';
+          }
+          _segmentList.add(segmentModel);
+        }
 
-                  return segmentModel;
-                },
-              ),
-        );
+        num? duration;
+        for (final item in list) {
+          if (item.videoDuration != null && item.videoDuration! > 0) {
+            duration = item.videoDuration;
+            break;
+          }
+        }
+        duration ??=
+            (timeLength != null && timeLength! > 0) ? timeLength : null;
 
-        // _segmentProgressList
-        segmentProgressList.addAll(
-          _segmentList.map((e) {
-            double start = (e.segment.$1 / duration).clamp(0.0, 1.0);
-            double end = (e.segment.$2 / duration).clamp(0.0, 1.0);
-            return Segment(
-              start: start,
-              end: end,
-              color: blockConfig._getColor(e.segmentType),
-            );
-          }),
-        );
+        if (duration != null && duration > 0) {
+          segmentProgressList.addAll(
+            _segmentList.map((e) {
+              double start = (e.segment.$1 / duration!).clamp(0.0, 1.0);
+              double end = (e.segment.$2 / duration).clamp(0.0, 1.0);
+              return Segment(
+                start: start,
+                end: end,
+                color: blockConfig._getColor(e.segmentType),
+              );
+            }),
+          );
+        }
 
-        if (_blockListener == null && (autoPlay || preInitPlayer)) {
+        if (_segmentList.isNotEmpty &&
+            _blockListener == null &&
+            (autoPlay || preInitPlayer)) {
           initSkip();
         }
       } catch (e) {

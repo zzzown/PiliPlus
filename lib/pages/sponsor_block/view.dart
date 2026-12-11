@@ -10,6 +10,7 @@ import 'package:PiliPlus/pages/setting/slide_color_picker.dart';
 import 'package:PiliPlus/utils/accounts/account_manager/account_mgr.dart';
 import 'package:PiliPlus/utils/filtering_text.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
+import 'package:PiliPlus/utils/sponsor_block_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -30,14 +31,14 @@ class SponsorBlockPage extends StatefulWidget {
 }
 
 class _SponsorBlockPageState extends State<SponsorBlockPage> {
-  final _url = 'https://github.com/hanydd/BilibiliSponsorBlock';
+  final _url = 'https://github.com/BilibiliSponsorBlock/plugin';
   final _textController = TextEditingController();
   double _blockLimit = Pref.blockLimit;
   final _blockSettings = Pref.blockSettings;
   final List<Color> _blockColor = Pref.blockColor;
   String _userId = Pref.blockUserID;
   bool _blockToast = Pref.blockToast;
-  String _blockServer = Pref.blockServer;
+  String _blockServer = SponsorBlock.blockServer;
   bool _blockTrack = Pref.blockTrack;
   final _serverStatus = Rxn<bool>();
   final _userInfo = LoadingState<UserInfo>.loading().obs;
@@ -330,6 +331,8 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
                     _blockServer = HttpString.sponsorBlockBaseUrl;
                     setting.put(SettingBoxKey.blockServer, _blockServer);
                     AccountManager.blockServer = _blockServer;
+                    _checkServerStatus();
+                    _getUserInfo();
                     (context as Element).markNeedsBuild();
                   },
                   child: const Text('重置'),
@@ -345,8 +348,17 @@ class _SponsorBlockPageState extends State<SponsorBlockPage> {
                 ),
                 TextButton(
                   onPressed: () {
+                    final normalized = SponsorBlockUtils.normalizeServer(
+                      _textController.text,
+                    );
+                    if (!SponsorBlockUtils.isValidServer(normalized)) {
+                      SmartDialog.showToast(
+                        '请输入有效的服务器地址（需以 http:// 或 https:// 开头）',
+                      );
+                      return;
+                    }
                     Get.back();
-                    _blockServer = _textController.text;
+                    _blockServer = normalized;
                     setting.put(SettingBoxKey.blockServer, _blockServer);
                     AccountManager.blockServer = _blockServer;
                     _checkServerStatus();

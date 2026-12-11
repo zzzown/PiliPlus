@@ -9,17 +9,31 @@ import 'package:PiliPlus/models/common/sponsor_block/post_segment_model.dart';
 import 'package:PiliPlus/models/common/sponsor_block/segment_type.dart';
 import 'package:PiliPlus/models_new/sponsor_block/segment_item.dart';
 import 'package:PiliPlus/models_new/sponsor_block/user_info.dart';
+import 'package:PiliPlus/utils/accounts/account.dart';
+import 'package:PiliPlus/utils/accounts/account_manager/account_mgr.dart';
+import 'package:PiliPlus/utils/sponsor_block_utils.dart';
+import 'package:PiliPlus/utils/storage.dart';
+import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 
-/// https://github.com/hanydd/BilibiliSponsorBlock/wiki/API
+/// https://github.com/BilibiliSponsorBlock/server/tree/master/doc
 abstract final class SponsorBlock {
-  static String get blockServer => Pref.blockServer;
+  static String get blockServer {
+    final raw = Pref.blockServer;
+    final resolved = SponsorBlockUtils.resolveServer(raw);
+    if (resolved != raw) {
+      GStorage.setting.put(SettingBoxKey.blockServer, resolved);
+      AccountManager.blockServer = resolved;
+    }
+    return resolved;
+  }
+
   static final options = Options(
     followRedirects: true,
-    // https://github.com/hanydd/BilibiliSponsorBlock/wiki/API#1-%E5%85%AC%E7%94%A8%E5%8F%82%E6%95%B0
+    extra: {'account': const NoAccount()},
     headers: kDebugMode
         ? null
         : {
@@ -51,7 +65,8 @@ abstract final class SponsorBlock {
     return Error(statusMessage, code: res.statusCode);
   }
 
-  static String _api(String url) => '$blockServer/api/$url';
+  static String _api(String url) =>
+      '${SponsorBlockUtils.normalizeServer(blockServer)}/api/$url';
 
   static Future<LoadingState<List<SegmentItemModel>>> getSkipSegments({
     required String bvid,
@@ -61,7 +76,7 @@ abstract final class SponsorBlock {
       _api(SponsorBlockApi.skipSegments),
       queryParameters: {
         'videoID': bvid,
-        'cid': cid,
+        if (cid > 0) 'cid': cid,
       },
       options: options,
     );
